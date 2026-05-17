@@ -82,19 +82,42 @@ Write-Host ""
 Write-Host "Step 2: Identifying target VM..." -ForegroundColor Cyan
 
 if (-not $VMName) {
-    $availableVMs = Get-VM -ErrorAction SilentlyContinue
-    if ($availableVMs) {
-        Write-Host ""
-        Write-Host "  Available Hyper-V VMs on this host:" -ForegroundColor Yellow
-        $availableVMs | Format-Table -AutoSize Name, State, Status | Out-String | ForEach-Object { Write-Host "  $_" }
-    } else {
+    $availableVMs = @(Get-VM -ErrorAction SilentlyContinue)
+
+    if (-not $availableVMs) {
         Write-Host "  No VMs found on this host." -ForegroundColor Yellow
-    }
-    $VMName = Read-Host "  Enter the VM name"
-    if (-not $VMName) {
-        Write-Host "  ERROR: No VM name provided." -ForegroundColor Red
+        Write-Host ""
         exit 1
     }
+
+    Write-Host ""
+    Write-Host "  Available Hyper-V VMs on this host:" -ForegroundColor Yellow
+    Write-Host ""
+    Write-Host ("  {0,-4} {1,-30} {2}" -f "#", "VM Name", "State") -ForegroundColor White
+    Write-Host ("  {0,-4} {1,-30} {2}" -f "---", "------------------------------", "--------") -ForegroundColor DarkGray
+
+    for ($i = 0; $i -lt $availableVMs.Count; $i++) {
+        $stateColor = if ($availableVMs[$i].State -eq 'Running') { 'Green' } else { 'Yellow' }
+        Write-Host ("  {0,-4} {1,-30}" -f ($i + 1), $availableVMs[$i].Name) -NoNewline
+        Write-Host $availableVMs[$i].State -ForegroundColor $stateColor
+    }
+
+    Write-Host ""
+
+    do {
+        $selection = Read-Host "  Select a VM by number (1-$($availableVMs.Count)), then press Enter"
+        $selectionInt = 0
+        $valid = [int]::TryParse($selection, [ref]$selectionInt) -and
+                 $selectionInt -ge 1 -and
+                 $selectionInt -le $availableVMs.Count
+        if (-not $valid) {
+            Write-Host "  Invalid selection. Please enter a number between 1 and $($availableVMs.Count)." -ForegroundColor Red
+        }
+    } until ($valid)
+
+    $VMName = $availableVMs[$selectionInt - 1].Name
+    Write-Host "  Selected: $VMName" -ForegroundColor Green
+    Write-Host ""
 }
 
 $vm = Get-VM -Name $VMName -ErrorAction SilentlyContinue
